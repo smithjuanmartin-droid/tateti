@@ -1,0 +1,324 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Tateti</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      background: linear-gradient(135deg, #1a1a2e 0%, #16213e 50%, #0f3460 100%);
+      font-family: 'Segoe UI', sans-serif;
+      color: #eee;
+    }
+
+    h1 {
+      font-size: 2.8rem;
+      margin-bottom: 0.3rem;
+      letter-spacing: 4px;
+      text-transform: uppercase;
+      background: linear-gradient(90deg, #e94560, #0f3460, #e94560);
+      background-size: 200%;
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      animation: shine 3s linear infinite;
+    }
+
+    @keyframes shine {
+      0% { background-position: 0% }
+      100% { background-position: 200% }
+    }
+
+    .score-board {
+      display: flex;
+      gap: 2rem;
+      margin: 1rem 0 1.5rem;
+    }
+
+    .score-card {
+      text-align: center;
+      background: rgba(255,255,255,0.05);
+      border: 1px solid rgba(255,255,255,0.1);
+      border-radius: 12px;
+      padding: 0.6rem 1.4rem;
+      min-width: 80px;
+    }
+
+    .score-card .label {
+      font-size: 0.75rem;
+      text-transform: uppercase;
+      letter-spacing: 2px;
+      opacity: 0.6;
+    }
+
+    .score-card .value {
+      font-size: 2rem;
+      font-weight: 700;
+    }
+
+    .score-card.x-card .value { color: #e94560; }
+    .score-card.o-card .value { color: #00d4ff; }
+
+    .status {
+      font-size: 1.1rem;
+      margin-bottom: 1.2rem;
+      height: 1.5rem;
+      letter-spacing: 1px;
+      opacity: 0.85;
+    }
+
+    .status .x-text { color: #e94560; font-weight: 700; }
+    .status .o-text { color: #00d4ff; font-weight: 700; }
+
+    .board {
+      display: grid;
+      grid-template-columns: repeat(3, 110px);
+      grid-template-rows: repeat(3, 110px);
+      gap: 10px;
+    }
+
+    .cell {
+      background: rgba(255,255,255,0.05);
+      border: 1px solid rgba(255,255,255,0.12);
+      border-radius: 14px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 3.2rem;
+      font-weight: 900;
+      cursor: pointer;
+      transition: background 0.2s, transform 0.1s;
+      user-select: none;
+    }
+
+    .cell:hover:not(.taken) {
+      background: rgba(255,255,255,0.1);
+      transform: scale(1.04);
+    }
+
+    .cell.x { color: #e94560; }
+    .cell.o { color: #00d4ff; }
+
+    .cell.win {
+      background: rgba(255,255,255,0.15);
+      animation: pulse 0.6s ease-in-out infinite alternate;
+    }
+
+    @keyframes pulse {
+      from { transform: scale(1); }
+      to   { transform: scale(1.06); }
+    }
+
+    .btn {
+      margin-top: 1.6rem;
+      padding: 0.7rem 2rem;
+      font-size: 1rem;
+      letter-spacing: 2px;
+      text-transform: uppercase;
+      border: none;
+      border-radius: 50px;
+      cursor: pointer;
+      background: linear-gradient(135deg, #e94560, #c73652);
+      color: #fff;
+      font-weight: 700;
+      transition: transform 0.15s, box-shadow 0.15s;
+      box-shadow: 0 4px 20px rgba(233, 69, 96, 0.4);
+    }
+
+    .btn:hover { transform: translateY(-2px); box-shadow: 0 6px 28px rgba(233,69,96,0.5); }
+    .btn:active { transform: translateY(0); }
+
+    .mode-toggle {
+      margin-top: 0.8rem;
+      font-size: 0.85rem;
+      opacity: 0.6;
+      cursor: pointer;
+      text-decoration: underline;
+    }
+
+    .mode-toggle:hover { opacity: 1; }
+  </style>
+</head>
+<body>
+
+<h1>Tateti</h1>
+
+<div class="score-board">
+  <div class="score-card x-card">
+    <div class="label">X</div>
+    <div class="value" id="scoreX">0</div>
+  </div>
+  <div class="score-card">
+    <div class="label">Empate</div>
+    <div class="value" id="scoreDraw">0</div>
+  </div>
+  <div class="score-card o-card">
+    <div class="label">O</div>
+    <div class="value" id="scoreO">0</div>
+  </div>
+</div>
+
+<div class="status" id="status"></div>
+
+<div class="board" id="board">
+  <div class="cell" data-i="0"></div>
+  <div class="cell" data-i="1"></div>
+  <div class="cell" data-i="2"></div>
+  <div class="cell" data-i="3"></div>
+  <div class="cell" data-i="4"></div>
+  <div class="cell" data-i="5"></div>
+  <div class="cell" data-i="6"></div>
+  <div class="cell" data-i="7"></div>
+  <div class="cell" data-i="8"></div>
+</div>
+
+<button class="btn" id="resetBtn">Nueva partida</button>
+<div class="mode-toggle" id="modeToggle"></div>
+
+<script>
+  const cells = document.querySelectorAll('.cell');
+  const statusEl = document.getElementById('status');
+  const scoreX = document.getElementById('scoreX');
+  const scoreO = document.getElementById('scoreO');
+  const scoreDraw = document.getElementById('scoreDraw');
+  const resetBtn = document.getElementById('resetBtn');
+  const modeToggle = document.getElementById('modeToggle');
+
+  const WINS = [[0,1,2],[3,4,5],[6,7,8],[0,3,6],[1,4,7],[2,5,8],[0,4,8],[2,4,6]];
+
+  let board = Array(9).fill(null);
+  let current = 'X';
+  let gameOver = false;
+  let scores = { X: 0, O: 0, Draw: 0 };
+  let vsAI = false;
+
+  function updateModeLabel() {
+    modeToggle.textContent = vsAI ? 'Jugar contra otro jugador' : 'Jugar contra la IA';
+  }
+
+  modeToggle.addEventListener('click', () => {
+    vsAI = !vsAI;
+    updateModeLabel();
+    resetGame();
+  });
+
+  function setStatus(html) { statusEl.innerHTML = html; }
+
+  function renderTurn() {
+    const who = vsAI && current === 'O' ? 'IA pensando...' :
+      `Turno de <span class="${current.toLowerCase()}-text">${current}</span>`;
+    setStatus(who);
+  }
+
+  function checkWinner() {
+    for (const [a,b,c] of WINS) {
+      if (board[a] && board[a] === board[b] && board[b] === board[c])
+        return { winner: board[a], line: [a,b,c] };
+    }
+    if (board.every(Boolean)) return { winner: null, line: [] };
+    return null;
+  }
+
+  function highlightWin(line) {
+    line.forEach(i => cells[i].classList.add('win'));
+  }
+
+  function handleClick(i) {
+    if (gameOver || board[i]) return;
+    if (vsAI && current === 'O') return;
+    play(i);
+  }
+
+  function play(i) {
+    board[i] = current;
+    cells[i].textContent = current;
+    cells[i].classList.add(current.toLowerCase(), 'taken');
+
+    const result = checkWinner();
+    if (result) {
+      endGame(result);
+      return;
+    }
+    current = current === 'X' ? 'O' : 'X';
+    renderTurn();
+    if (vsAI && current === 'O' && !gameOver) {
+      setTimeout(aiMove, 450);
+    }
+  }
+
+  function endGame({ winner, line }) {
+    gameOver = true;
+    if (winner) {
+      highlightWin(line);
+      scores[winner]++;
+      setStatus(`<span class="${winner.toLowerCase()}-text">${winner}</span> gana!`);
+    } else {
+      scores.Draw++;
+      setStatus('Empate!');
+    }
+    scoreX.textContent = scores.X;
+    scoreO.textContent = scores.O;
+    scoreDraw.textContent = scores.Draw;
+  }
+
+  // Minimax AI
+  function aiMove() {
+    let best = -Infinity, move = -1;
+    for (let i = 0; i < 9; i++) {
+      if (!board[i]) {
+        board[i] = 'O';
+        const score = minimax(board, 0, false);
+        board[i] = null;
+        if (score > best) { best = score; move = i; }
+      }
+    }
+    if (move !== -1) play(move);
+  }
+
+  function minimax(b, depth, isMax) {
+    const res = checkWinner();
+    if (res) {
+      if (res.winner === 'O') return 10 - depth;
+      if (res.winner === 'X') return depth - 10;
+      return 0;
+    }
+    if (isMax) {
+      let best = -Infinity;
+      for (let i = 0; i < 9; i++) {
+        if (!b[i]) { b[i]='O'; best=Math.max(best,minimax(b,depth+1,false)); b[i]=null; }
+      }
+      return best;
+    } else {
+      let best = Infinity;
+      for (let i = 0; i < 9; i++) {
+        if (!b[i]) { b[i]='X'; best=Math.min(best,minimax(b,depth+1,true)); b[i]=null; }
+      }
+      return best;
+    }
+  }
+
+  function resetGame() {
+    board = Array(9).fill(null);
+    current = 'X';
+    gameOver = false;
+    cells.forEach(c => {
+      c.textContent = '';
+      c.className = 'cell';
+    });
+    renderTurn();
+  }
+
+  cells.forEach(c => c.addEventListener('click', () => handleClick(+c.dataset.i)));
+  resetBtn.addEventListener('click', resetGame);
+
+  updateModeLabel();
+  renderTurn();
+</script>
+</body>
+</html>
